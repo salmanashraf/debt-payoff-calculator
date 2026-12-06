@@ -1,0 +1,15 @@
+{
+  "name": "debt-payoff-calculator",
+  "version": "1.0.0",
+  "description": "Debt payoff calculator: compare debt snowball vs debt avalanche, debt-free date and interest saved. Zero dependencies.",
+  "type": "module",
+  "main": "src/payoff.mjs",
+  "exports": { ".": "./src/payoff.mjs" },
+  "files": ["src"],
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "keywords": ["debt", "debt-payoff", "debt-snowball", "debt-avalanche", "calculator", "personal-finance", "loan", "credit-card", "budgeting"],
+  "homepage": "https://salmanashraf.org/debt-payoff/",
+  "repository": { "type": "git", "url": "git+https://github.com/salmanashraf/debt-payoff-calculator.git" },
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}

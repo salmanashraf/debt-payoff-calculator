@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debt Payoff Calculator: Snowball vs Avalanche (free, open source)</title>
+<meta name="description" content="Free, open-source debt payoff calculator. Compare the debt snowball and debt avalanche methods, see your debt-free date and how much interest you save. Runs in your browser; nothing is sent anywhere.">
+<link rel="canonical" href="https://salmanashraf.org/debt-payoff/">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #111418; --muted: #5d6570; --line: #e3e4e1;
+    --accent: #1f6feb; --good: #13854e; --warn: #b4541a; --soft: #eef3fb;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d0f12; --card: #16191e; --ink: #f2f3f5; --muted: #9aa2ad; --line: #262a31;
+      --accent: #5b9dff; --good: #3ccf86; --warn: #f0975a; --soft: #18212f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 10px; }
+  .lede { color: var(--muted); margin: 0 0 32px; max-width: 56ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .row { display: grid; grid-template-columns: 1.3fr 1fr 0.8fr 1fr 32px; gap: 8px; align-items: end; margin-bottom: 10px; }
+  label { display: block; font-size: 12px; color: var(--muted); }
+  label input { margin-top: 4px; }
+  input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; }
+  .remove { border: 0; background: none; color: var(--muted); font-size: 20px; height: 42px; }
+  .add { border: 1px dashed var(--line); background: none; color: var(--accent); padding: 10px 14px; width: 100%; }
+  .extra { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+  .go { border: 0; background: var(--accent); color: #fff; padding: 11px 20px; font-weight: 600; }
+  .error { color: var(--warn); font-size: 14px; min-height: 1em; margin: 8px 0 0; }
+  .hero { text-align: center; padding: 28px 20px; }
+  .hero .kicker { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .hero .date { font-size: clamp(34px, 7vw, 52px); font-weight: 700; letter-spacing: -0.03em; margin: 4px 0; }
+  .hero p { margin: 0; color: var(--muted); }
+  .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .plan { border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .plan.best { border-color: var(--good); background: var(--soft); }
+  .plan h3 { margin: 0 0 2px; font-size: 17px; }
+  .plan .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .plan .big { font-size: 22px; font-weight: 700; margin: 0; }
+  .plan .small { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; color: var(--good); margin-bottom: 6px; }
+  .note { font-size: 15px; margin: 14px 0 0; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .cta a { text-decoration: none; padding: 11px 16px; border-radius: 10px; font-weight: 600; }
+  .cta .primary { background: var(--ink); color: var(--bg); }
+  .cta .secondary { border: 1px solid var(--line); color: var(--ink); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
+  footer a { color: inherit; }
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 1fr 1fr; }
+    .row .name { grid-column: 1 / -1; }
+    .remove { grid-column: 2; justify-self: end; }
+    .plans { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Debt payoff calculator</h1>
+  <p class="lede">Add your debts, pick an extra monthly amount, and compare the debt snowball and debt avalanche methods. Everything runs in your browser; nothing is sent anywhere.</p>
+
+  <form id="form" class="card" novalidate>
+    <div id="rows"></div>
+    <button type="button" class="add" id="add">+ Add a debt</button>
+    <div class="extra" style="margin-top:16px">
+      <div><label for="extra">Extra per month, on top of minimums</label><input id="extra" inputmode="decimal" value="200"></div>
+      <button class="go" type="submit">Calculate</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+  </form>
+
+  <section id="results" aria-live="polite"></section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px;font-size:20px">Track it every month</h2>
+    <p style="margin:0 0 12px;color:var(--muted)">The full planner adds payment reminders, a what-if simulator and progress tracking. Private: no bank login.</p>
+    <div class="cta">
+      <a class="primary" href="https://play.google.com/store/apps/details?id=com.debtfreecoach.app&amp;referrer=utm_source%3Dgithub%26utm_medium%3Dcalculator">Get the Android app</a>
+      <a class="secondary" href="https://salmanashraf.org/debt-payoff/">Full web calculator</a>
+    </div>
+  </section>
+
+  <footer>
+    Open source under the MIT License: <a href="https://github.com/salmanashraf/debt-payoff-calculator">github.com/salmanashraf/debt-payoff-calculator</a>.
+    Estimates only, not financial advice. Interest is charged monthly (APR / 12).
+  </footer>
+</main>
+
+<template id="row">
+  <div class="row">
+    <label class="name">Name<input data-k="name" placeholder="Visa"></label>
+    <label>Balance<input data-k="balance" inputmode="decimal" placeholder="5,000"></label>
+    <label>APR %<input data-k="apr" inputmode="decimal" placeholder="22.99"></label>
+    <label>Minimum payment<input data-k="min" inputmode="decimal" placeholder="150"></label>
+    <button type="button" class="remove" aria-label="Remove this debt">×</button>
+  </div>
+</template>
+
+<script type="module">
+  import { compare, debtFreeDate, underwater, NEVER } from "./src/payoff.mjs";
+
+  const $ = (s) => document.querySelector(s);
+  const rows = $("#rows");
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const fmt = (n) => money.format(Math.round(n));
+  const span = (m) => {
+    const y = Math.floor(m / 12), r = m % 12, p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    return [y && p(y, "year"), (r || !y) && p(r, "month")].filter(Boolean).join(" ");
+  };
+  const month = (m) => m === NEVER ? "Never" : debtFreeDate(m).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const num = (v) => { const s = String(v).replace(/[$,%\s]/g, ""); return s === "" ? null : Number(s); };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  function addRow(d = {}) {
+    const el = $("#row").content.firstElementChild.cloneNode(true);
+    for (const [k, v] of Object.entries(d)) el.querySelector(`[data-k="${k}"]`).value = v;
+    el.querySelector(".remove").onclick = () => { el.remove(); run(); };
+    rows.append(el);
+  }
+
+  function read() {
+    const debts = [];
+    for (const [i, r] of [...rows.children].entries()) {
+      const g = (k) => r.querySelector(`[data-k="${k}"]`).value;
+      const balance = num(g("balance")), apr = num(g("apr")), min = num(g("min"));
+      if (balance == null && apr == null && min == null) continue;
+      if (![balance, apr, min].every((n) => n != null && Number.isFinite(n) && n >= 0) || balance === 0)
+        throw new Error(`Check debt ${i + 1}: enter a balance above 0, an APR (0 is fine) and the minimum payment.`);
+      debts.push({ name: g("name").trim() || `Debt ${i + 1}`, balance, apr, minimumPayment: min });
+    }
+    if (!debts.length) throw new Error("Add at least one debt.");
+    const extra = num($("#extra").value) ?? 0;
+    if (!Number.isFinite(extra) || extra < 0) throw new Error("Enter the extra amount as a number, or leave it empty.");
+    return { debts, extra };
+  }
+
+  function planCard(p, title, sub, best, saving) {
+    return `<div class="plan${best ? " best" : ""}">${best ? `<span class="badge">${esc(saving)}</span>` : ""}
+      <h3>${title}</h3><p class="sub">${sub}</p>
+      <p class="big">${esc(month(p.months))}</p>
+      <p class="small">${p.months === NEVER ? "Payments don't cover the interest" : `${span(p.months)} · ${fmt(p.totalInterest)} interest`}</p>
+      ${p.payoffs.length ? `<p class="small">First paid off: ${esc(p.payoffs[0].name)}</p>` : ""}</div>`;
+  }
+
+  function run() {
+    $("#error").textContent = "";
+    let input;
+    try { input = read(); } catch (e) { $("#error").textContent = e.message; $("#results").innerHTML = ""; return; }
+    const { debts, extra } = input;
+    const r = compare(debts, extra);
+    const a = r.avalanche, s = r.snowball, base = r.minimums;
+    const aBest = a.months !== NEVER && (s.months === NEVER || a.totalInterest <= s.totalInterest - 1);
+    const best = aBest ? a : s;
+    const diff = Math.abs(s.totalInterest - a.totalInterest);
+    const saving = diff >= 1 ? `Saves ${fmt(diff)} in interest` : "Same cost, quicker wins";
+
+    let note = "";
+    if (best.months === NEVER) {
+      const stuck = underwater(debts).map((d) => d.name);
+      note = `${stuck.length ? `${stuck.join(", ")}: the minimum doesn't cover the monthly interest. ` : ""}Raise a minimum or add an extra amount.`;
+    } else if (base.months === NEVER) {
+      note = `Paying only the minimums would never clear these debts. Your plan does.`;
+    } else if (base.months > best.months) {
+      note = `Compared with paying only the minimums, this saves ${fmt(base.totalInterest - best.totalInterest)} in interest and ${span(base.months - best.months)}.`;
+    }
+
+    $("#results").innerHTML = `
+      <div class="card hero">
+        <div class="kicker">Debt-free by</div>
+        <div class="date">${esc(month(best.months))}</div>
+        <p>${best.months === NEVER ? "At these payments the debts never reach zero." : `${span(best.months)} from now with the ${aBest ? "avalanche" : "snowball"} method, ${fmt(best.totalInterest)} in interest.`}</p>
+      </div>
+      ${debts.length > 1 ? `<div class="card"><div class="plans">
+        ${planCard(a, "Avalanche", "Highest interest rate first", aBest, saving)}
+        ${planCard(s, "Snowball", "Smallest balance first", !aBest && s.months !== NEVER, saving)}
+      </div>${note ? `<p class="note">${esc(note)}</p>` : ""}</div>` : note ? `<div class="card"><p class="note" style="margin:0">${esc(note)}</p></div>` : ""}`;
+  }
+
+  $("#add").onclick = () => addRow();
+  $("#form").onsubmit = (e) => { e.preventDefault(); run(); };
+  addRow({ name: "Visa", balance: "6,000", apr: "24.99", min: "150" });
+  addRow({ name: "Medical bill", balance: "1,200", apr: "0", min: "40" });
+  addRow({ name: "Car loan", balance: "12,000", apr: "6.5", min: "280" });
+  run();
+</script>
+</body>
+</html>
